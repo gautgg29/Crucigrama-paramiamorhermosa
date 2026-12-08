@@ -1,0 +1,294 @@
+<title>Crucigrama de amor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito:wght@400;600;800&display=swap">
+<style>
+  /* Layout: una tarjeta centrada con el tablero arriba y las pistas debajo en celular, lado a lado en pantallas anchas. */
+  :root{
+    --bg:#fff3f8; --card:#ffffff; --ink:#34263a; --muted:#85687b;
+    --accent:#7b315c; --accent-ink:#ffffff; --line:#e7cfdd; --cell:#ffffff;
+    --word:#ffe6f1; --cur:#ffc2dc; --ok:#2d7a4f; --bad:#c0392b; --soft:#f6e9f0;
+    --okbg:#dcf4e5; --okglow:rgba(45,122,79,.35);
+    --display:"Fraunces",Georgia,serif; --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --cs:clamp(21px,calc((100vw - 52px) / 16),38px);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#1c1320; --card:#291c2e; --ink:#f6e8f0; --muted:#bb9fb0;
+      --accent:#e88bbc; --accent-ink:#2a1230; --line:#4d3652; --cell:#34243a;
+      --word:#4b2a47; --cur:#7a3a69; --ok:#6fd09b; --bad:#ff8d80; --soft:#38273d;
+      --okbg:#1f4a33; --okglow:rgba(111,208,155,.4);
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#1c1320; --card:#291c2e; --ink:#f6e8f0; --muted:#bb9fb0;
+    --accent:#e88bbc; --accent-ink:#2a1230; --line:#4d3652; --cell:#34243a;
+    --word:#4b2a47; --cur:#7a3a69; --ok:#6fd09b; --bad:#ff8d80; --soft:#38273d;
+    --okbg:#1f4a33; --okglow:rgba(111,208,155,.4);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;
+    padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .wrap{max-width:980px;margin:0 auto}
+  .card{background:var(--card);border-radius:22px;padding:clamp(16px,4vw,32px);box-shadow:0 10px 36px rgba(107,60,91,.12)}
+  h1{font-family:var(--display);font-weight:600;text-align:center;margin:0 0 8px;font-size:clamp(28px,6.5vw,44px);text-wrap:balance;line-height:1.15}
+  .intro{text-align:center;margin:0 auto 22px;max-width:56ch;color:var(--muted)}
+  .welcome{text-align:center;padding:clamp(24px,8vw,64px) 0;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .welcome h1{margin:0}
+  .love{font-family:var(--display);font-size:clamp(20px,4.6vw,28px);line-height:1.4;margin:0;max-width:22em;text-wrap:balance}
+  .overlay{position:fixed;inset:0;z-index:20;background:rgba(40,20,36,.55);display:flex;align-items:center;justify-content:center;
+    padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+  .win-card{background:var(--card);border:2px solid var(--ok);border-radius:24px;padding:clamp(24px,6vw,40px);max-width:460px;text-align:center;
+    display:flex;flex-direction:column;align-items:center;gap:20px;box-shadow:0 16px 60px rgba(0,0,0,.3)}
+  .win-card p{margin:0;font-family:var(--display);font-size:clamp(22px,5.5vw,30px);line-height:1.35;text-wrap:balance}
+  @media(prefers-reduced-motion:no-preference){.win-card{animation:rise .5s ease-out}}
+  @keyframes rise{from{transform:translateY(16px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+  @media(min-width:900px){.layout{grid-template-columns:minmax(0,1fr) 340px}}
+  .board-wrap{overflow-x:auto;padding:4px;display:flex}
+  #board{display:grid;gap:2px;width:max-content;margin:0 auto}
+  .cell{width:var(--cs);height:var(--cs);position:relative;border-radius:4px}
+  .cell.empty{visibility:hidden}
+  .cell input{width:100%;height:100%;border:1px solid var(--line);border-radius:4px;background:var(--cell);color:var(--accent);
+    text-align:center;font:800 calc(var(--cs) * .56) var(--body);text-transform:uppercase;outline:none;padding:0;caret-color:transparent;
+    -webkit-appearance:none;appearance:none}
+  .cell input.word{background:var(--word)}
+  .cell input:focus,.cell input.cur{background:var(--cur);border-color:var(--accent)}
+  .cell input.bad{color:var(--bad);border-color:var(--bad)}
+  .cell input.good{border-color:var(--ok)}
+  .cell input.ok{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .cell input.pop{animation:win .6s ease-out both}
+  @keyframes win{
+    0%{transform:scale(1);box-shadow:0 0 0 0 var(--okglow)}
+    40%{transform:scale(1.28);box-shadow:0 0 0 6px var(--okglow)}
+    100%{transform:scale(1);box-shadow:0 0 0 0 transparent}
+  }
+  .clue.solved{border-color:var(--ok);background:var(--okbg)}
+  .clue.solved .hint::after{content:" ✓";color:var(--ok)}
+  .num{position:absolute;top:1px;left:3px;font-size:max(8px,calc(var(--cs) * .27));line-height:1;color:var(--muted);pointer-events:none;font-weight:700}
+  h2{font-family:var(--display);font-weight:600;font-size:20px;margin:0 0 8px}
+  .group{margin-bottom:18px}
+  .clues{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .clue{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;line-height:1.35}
+  .clue.on{border-color:var(--accent);background:var(--word)}
+  .clue .hint{display:block;font-weight:800;letter-spacing:.08em;font-size:15px;margin-bottom:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .clue .n{color:var(--accent);margin-right:6px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  button{border:0;border-radius:999px;padding:11px 18px;font:800 15px var(--body);cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+  button.secondary{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+  button:focus-visible,.clue:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .status{margin-top:14px;font-weight:800;min-height:26px}
+  .status.win{color:var(--ok)}
+  @media(prefers-reduced-motion:no-preference){.cell input{transition:background .12s}}
+</style>
+
+<div class="wrap">
+  <div class="card">
+    <section id="welcome" class="welcome">
+      <h1>Amor 💗</h1>
+      <p class="love">Esto es un pequeño juego que te quise hacer, jeje.<br>Te amo con todo mi ser.</p>
+      <button type="button" id="btnStart">Empezar 💌</button>
+    </section>
+
+    <div id="game" hidden>
+    <h1>Un pequeño desafío para vos 💗</h1>
+    <p class="intro">Hay 11 respuestas escondidas en este crucigrama. Cada una se escribe sin espacios. Las palabras compuestas van separadas con guiones y te doy la primera letra de cada una. Cuando aciertes una, se pone verde.</p>
+
+    <div class="layout">
+      <div class="board-wrap"><div id="board" role="grid" aria-label="Crucigrama"></div></div>
+      <div>
+        <div class="group"><h2>Horizontales</h2><ul class="clues" id="cluesH"></ul></div>
+        <div class="group"><h2>Verticales</h2><ul class="clues" id="cluesV"></ul></div>
+        <div class="actions">
+          <button type="button" id="btnCheck">Comprobar 💌</button>
+          <button type="button" class="secondary" id="btnClear">Borrar todo</button>
+        </div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<div id="winBox" class="overlay" role="dialog" aria-modal="true" aria-labelledby="winText" hidden>
+  <div class="win-card">
+    <p id="winText">Muy bien mi amor, sos la mejor, acertaste todas, TE AMO 💞</p>
+    <button type="button" id="btnWinClose">Cerrar</button>
+  </div>
+</div>
+
+<script>
+const entries = [
+ {answer:"10DEJULIO", parts:[2,2,5], clue:"Fecha de aniversario.", r:0, c:0, d:"H"},
+ {answer:"AMORDEMIVIDA", parts:[4,2,2,4], clue:"Sos el…", r:-4, c:2, d:"V"},
+ {answer:"THEFEELS", parts:[3,5], clue:"Primera canción que me dedicaste (de TWICE).", r:-6, c:6, d:"V"},
+ {answer:"HIDE", parts:[4], clue:"Primera canción que te dediqué de Juice WRLD.", r:-5, c:6, d:"H"},
+ {answer:"FAMILIA", parts:[7], clue:"Quiero que formemos una…", r:-4, c:-4, d:"H"},
+ {answer:"CASEMOS", parts:[7], clue:"Quiero que nos…", r:7, c:1, d:"H"},
+ {answer:"VEAMOS", parts:[6], clue:"Espero que pronto nos…", r:-1, c:8, d:"H"},
+ {answer:"FAVORITA", parts:[8], clue:"Sos mi persona…", r:-3, c:8, d:"V"},
+ {answer:"SIEMPRE", parts:[7], clue:"Te amo por y para…", r:5, c:1, d:"H"},
+ {answer:"ALLNIGHT", parts:[3,5], clue:"Nuestra canción.", r:3, c:-2, d:"H"},
+ {answer:"GLUESONG", parts:[4,4], clue:"Una canción que me dedicaste y una de las tantas que me hacen pensar en vos.", r:-2, c:-3, d:"H"}
+];
+
+/* Pista: primera letra de cada palabra y guiones bajos por letra, palabras separadas con guiones. */
+function hintText(e){
+  const w=e.answer; let i=0; const out=[];
+  for(const len of e.parts){
+    const chunk=w.slice(i,i+len); i+=len;
+    out.push(chunk[0]+" "+"_ ".repeat(len-1).trim());
+  }
+  return out.join("  -  ").replace(/ +$/,"");
+}
+
+/* Tablero: se normaliza para que la esquina superior izquierda sea (0,0). */
+const minR=Math.min(...entries.map(e=>e.r)), minC=Math.min(...entries.map(e=>e.c));
+entries.forEach(e=>{e.r-=minR; e.c-=minC; e.cells=[...e.answer].map((ch,i)=>({r:e.r+(e.d==="V"?i:0), c:e.c+(e.d==="H"?i:0), ch}));});
+const rows=Math.max(...entries.flatMap(e=>e.cells.map(x=>x.r)))+1;
+const cols=Math.max(...entries.flatMap(e=>e.cells.map(x=>x.c)))+1;
+const solution={}; const owners={};
+entries.forEach((e,idx)=>e.cells.forEach(x=>{
+  const k=x.r+","+x.c; solution[k]=x.ch; (owners[k]=owners[k]||[]).push(idx);
+}));
+document.documentElement.style.setProperty("--cs",`clamp(22px,calc((100vw - 64px - ${(cols-1)*2}px) / ${cols}),38px)`);
+
+const boardEl=document.getElementById("board");
+boardEl.style.gridTemplateColumns=`repeat(${cols}, var(--cs))`;
+const inputs={};
+for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const k=r+","+c, d=document.createElement("div");
+  d.className="cell";
+  if(!solution[k]){d.classList.add("empty");boardEl.appendChild(d);continue;}
+  const starts=entries.map((e,i)=>e.r===r&&e.c===c?i+1:null).filter(Boolean);
+  if(starts.length){const n=document.createElement("span");n.className="num";n.textContent=starts.join("/");d.appendChild(n);}
+  const inp=document.createElement("input");
+  inp.id="c-"+r+"-"+c; inp.maxLength=1; inp.autocomplete="off"; inp.autocapitalize="characters"; inp.spellcheck=false;
+  inp.setAttribute("aria-label",`Fila ${r+1}, columna ${c+1}`);
+  inp.dataset.r=r; inp.dataset.c=c;
+  inputs[k]=inp; d.appendChild(inp); boardEl.appendChild(d);
+}
+
+let cur=0, curCell=null;
+function entryCells(i){return entries[i].cells.map(x=>x.r+","+x.c);}
+function paint(){
+  Object.values(inputs).forEach(i=>i.classList.remove("word","cur"));
+  entryCells(cur).forEach(k=>inputs[k].classList.add("word"));
+  if(curCell&&inputs[curCell])inputs[curCell].classList.add("cur");
+  document.querySelectorAll(".clue").forEach(el=>el.classList.toggle("on",+el.dataset.i===cur));
+}
+function clearMarks(){Object.values(inputs).forEach(i=>i.classList.remove("bad","good"));}
+function select(k){
+  const own=owners[k];
+  if(!own.includes(cur)) cur=own[0];
+  else if(curCell===k && own.length>1) cur=own[(own.indexOf(cur)+1)%own.length];
+  curCell=k; paint();
+}
+function focusCell(k){inputs[k].focus(); }
+Object.entries(inputs).forEach(([k,inp])=>{
+  inp.addEventListener("focus",()=>{select(k); setTimeout(()=>inp.select(),0);});
+  inp.addEventListener("input",e=>{
+    const v=e.target.value.replace(/[^a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ]/g,"").slice(-1).toUpperCase();
+    e.target.value=v; e.target.classList.remove("bad","good");
+    const justDone=checkWords(k);
+    if(v&&!justDone){
+      const cells=entryCells(cur), i=cells.indexOf(k);
+      const next=i>=0?cells.slice(i+1).find(x=>!inputs[x].readOnly):null;
+      if(next)focusCell(next);
+    }
+  });
+  inp.addEventListener("keydown",e=>{
+    const [r,c]=k.split(",").map(Number); let t=null;
+    if(e.key==="Backspace"&&!inp.value){
+      const cells=entryCells(cur), i=cells.indexOf(k); if(i>0){e.preventDefault();focusCell(cells[i-1]);}
+    }
+    const dirs={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]};
+    if(dirs[e.key]){
+      e.preventDefault(); let [dr,dc]=dirs[e.key], rr=r+dr, cc=c+dc;
+      while(rr>=0&&rr<rows&&cc>=0&&cc<cols){ if(inputs[rr+","+cc]){t=rr+","+cc;break;} rr+=dr;cc+=dc; }
+      if(t)focusCell(t);
+    }
+  });
+});
+
+/* Palabras acertadas: se ponen en verde con una animación */
+const done=new Set();
+function wordCorrect(i){return entries[i].cells.every(x=>(inputs[x.r+","+x.c].value||"").toUpperCase()===x.ch);}
+function refreshOk(){
+  Object.entries(inputs).forEach(([k,inp])=>{
+    const ok=owners[k].some(i=>done.has(i)); inp.classList.toggle("ok",ok);
+    inp.readOnly=ok;
+    if(ok)inp.classList.remove("bad","good");
+  });
+  document.querySelectorAll(".clue").forEach(el=>el.classList.toggle("solved",done.has(+el.dataset.i)));
+}
+function checkWords(k){
+  let justDone=false;
+  owners[k].forEach(i=>{
+    const good=wordCorrect(i);
+    if(good&&!done.has(i)){
+      done.add(i); if(i===cur)justDone=true;
+      entries[i].cells.forEach((x,n)=>{
+        const inp=inputs[x.r+","+x.c]; inp.classList.remove("pop"); void inp.offsetWidth;
+        inp.style.animationDelay=(n*60)+"ms"; inp.classList.add("pop");
+      });
+      refreshOk();
+      if(done.size===entries.length){
+        statusEl.className="status win"; statusEl.textContent="¡Las 11 respuestas están bien! Te amo 🥹❤️";
+        setTimeout(()=>{document.getElementById("winBox").hidden=false; document.getElementById("btnWinClose").focus();},700);
+      }else{
+        statusEl.className="status win"; statusEl.textContent=`¡Acertaste! 💚 Llevás ${done.size} de ${entries.length}.`;
+      }
+    }else if(!good&&done.has(i)){
+      done.delete(i); refreshOk(); statusEl.className="status"; statusEl.textContent="";
+    }
+  });
+  return justDone;
+}
+
+/* Pistas */
+function buildClues(){
+  entries.forEach((e,i)=>{
+    const li=document.createElement("li");
+    li.className="clue"; li.dataset.i=i; li.tabIndex=0; li.setAttribute("role","button");
+    li.innerHTML=`<span class="hint"><span class="n">${i+1}.</span>${hintText(e)}</span>${e.clue}`;
+    const go=()=>{
+      cur=i; const keys=entryCells(i);
+      const target=keys.find(k=>!inputs[k].value)||keys[0]; curCell=target; paint(); focusCell(target);
+    };
+    li.addEventListener("click",go);
+    li.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();go();}});
+    document.getElementById(e.d==="H"?"cluesH":"cluesV").appendChild(li);
+  });
+}
+buildClues(); paint();
+
+document.getElementById("btnStart").addEventListener("click",()=>{
+  document.getElementById("welcome").hidden=true;
+  document.getElementById("game").hidden=false;
+  window.scrollTo(0,0);
+});
+
+document.getElementById("btnWinClose").addEventListener("click",()=>{document.getElementById("winBox").hidden=true;});
+
+/* Comprobar y borrar */
+const statusEl=document.getElementById("status");
+document.getElementById("btnCheck").addEventListener("click",()=>{
+  let ok=0, total=0, filled=0;
+  Object.entries(inputs).forEach(([k,inp])=>{
+    total++; const v=inp.value.toUpperCase(); inp.classList.remove("bad","good");
+    if(v){filled++; if(v===solution[k]){ok++;inp.classList.add("good");}else inp.classList.add("bad");}
+  });
+  statusEl.className="status";
+  if(ok===total){statusEl.textContent="¡Está todo correcto! 🥹❤️"; statusEl.classList.add("win");}
+  else statusEl.textContent=`Vas ${ok} de ${total} letras correctas. ¡Seguí buscando!`;
+});
+document.getElementById("btnClear").addEventListener("click",()=>{
+  Object.values(inputs).forEach(i=>{i.value="";});
+  done.clear(); refreshOk(); clearMarks(); statusEl.textContent=""; statusEl.className="status";
+});
+</script>
